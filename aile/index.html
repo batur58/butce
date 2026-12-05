@@ -349,6 +349,7 @@
     msgs.sort((a, b) => a.time - b.time);
     sonZaman = Math.max(sonZaman, m.time);
     if (canli && acilMi(m) && !benimMi(m) && !gorduMu(m)) alarmGoster(m);
+    else if (canli && !benimMi(m)) { try { navigator.vibrate && navigator.vibrate([250, 120, 250]); } catch {} }
     return true;
   }
 
