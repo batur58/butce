@@ -1,5 +1,5 @@
 // Aile uygulaması: çevrimdışı açılış + uygulama kapalıyken bildirim/titreşim
-const C = "aile-v2";
+const C = "aile-v3";
 const AYAR = "aile-ayar"; // uygulamanın sw'ye bıraktığı bilgiler (ad, adres, konu)
 
 self.addEventListener("install", (e) => {
@@ -17,6 +17,19 @@ self.addEventListener("fetch", (e) => {
       .then((res) => { const cp = res.clone(); caches.open(C).then((c) => c.put(e.request, cp)); return res; })
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("index.html")))
   );
+});
+
+async function durdu(id) { return !!(await ayarOku("dur_" + id)); }
+async function durdur(id) {
+  if (!id) return;
+  try { await (await caches.open(AYAR)).put("./__dur_" + id, new Response("1")); } catch {}
+}
+self.addEventListener("notificationclose", (event) => {
+  const id = event.notification.data && event.notification.data.id;
+  event.waitUntil(durdur(id));
+});
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.durdur) event.waitUntil(durdur(event.data.durdur));
 });
 
 async function ayarOku(k) {
@@ -47,7 +60,8 @@ self.addEventListener("push", (event) => {
     // Kendi mesajında kendi telefonun titremesin (iPhone her bildirimde bir şey göstermek zorunda; sessizce göster)
     const kendim = ad && gonderen === ad;
 
-    return self.registration.showNotification(acil ? "🚨 ACİL: " + gonderen : gonderen, {
+    const baslik = acil ? "🚨 ACİL: " + gonderen : gonderen;
+    const ops = {
       body: m.message || "",
       icon: "icon-192.png",
       badge: "icon-192.png",
@@ -55,18 +69,26 @@ self.addEventListener("push", (event) => {
       renotify: !kendim,
       silent: kendim,
       requireInteraction: acil && !kendim,
-      vibrate: kendim ? [] : acil
-        ? [1000, 300, 1000, 300, 1000, 300, 1000, 300, 1000, 300, 1000]
-        : [200, 100, 200],
-      data: { url }
-    });
+      vibrate: kendim ? [] : acil ? [1000, 300, 1000, 300, 1000] : [300, 150, 300],
+      data: { url, id: m.id }
+    };
+    if (!acil || kendim) return self.registration.showNotification(baslik, ops);
+
+    // ACİL: "Gördüm" denene / bildirime dokunulana kadar ~30 sn boyunca tekrar tekrar titret
+    for (let i = 0; i < 12; i++) {
+      if (await durdu(m.id)) return;
+      await self.registration.showNotification(baslik, ops);
+      await new Promise((r) => setTimeout(r, 2500));
+    }
   })());
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const nid = event.notification.data && event.notification.data.id;
   const url = (event.notification.data && event.notification.data.url) || self.registration.scope;
   event.waitUntil((async () => {
+    await durdur(nid);
     const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const c of list) {
       if (c.url.startsWith(self.registration.scope) && "focus" in c) return c.focus();
