@@ -120,22 +120,11 @@
 <div id="ayarlar" class="ekran">
   <h1>Ayarlar</h1>
 
-  <h2>📳 Telefon titresin diye (bir kerelik)</h2>
-  <p>Uygulama kapalıyken mesaj gelince telefonun titremesi için ücretsiz <b>ntfy</b> uygulaması kullanılıyor. Üyelik, kart, para yok.</p>
-  <ol>
-    <li><b>ntfy</b>'yi indir:<br>
-      <a class="btn kucuk" href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noopener">iPhone (App Store)</a>
-      <a class="btn kucuk" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener">Android (Play Store)</a>
-    </li>
-    <li>Bu yazıyı kopyala:
-      <div class="konu" id="konuYazi"></div>
-      <button class="btn kucuk" id="kopyalaBtn">📋 Kopyala</button>
-    </li>
-    <li>ntfy'yi aç → <b>+</b> düğmesine bas → "Topic" kutusuna yapıştır → <b>Subscribe</b>.</li>
-    <li>Bildirim izni sorarsa <b>İzin ver</b>.</li>
-  </ol>
-  <p class="not">Android'de ayrıca: Ayarlar → Uygulamalar → ntfy → Pil → <b>Kısıtlama yok</b>. Yoksa telefon uygulamayı kapatabilir.<br>
-  iPhone'da: Ayarlar → Ses ve Dokunuş → <b>Sessiz modda titreşim</b> açık olsun.</p>
+  <h2>📳 Mesaj gelince telefon titresin</h2>
+  <p id="bildirimDurum"></p>
+  <button class="btn" id="bildirimBtn">📳 Titreşimi aç</button>
+  <p class="not">iPhone'da: Ayarlar → Ses ve Dokunuş → <b>Sessiz modda titreşim</b> açık olsun.<br>
+  Android'de: Ayarlar → Uygulamalar → Chrome → Pil → <b>Kısıtlama yok</b>.</p>
 
   <h2>👨‍👩‍👧 Aileyi ekle</h2>
   <p>Bu bağlantıyı aile üyelerine gönder. Açınca adlarını yazıp katılırlar.</p>
@@ -200,7 +189,7 @@
   const KEY = (urlKey && /^[A-Za-z0-9_-]{12,64}$/.test(urlKey)) ? urlKey : ls.get("aile_key", null);
   if (!KEY) { ac("anahtarYok"); return; }
   ls.set("aile_key", KEY);
-  const TOPIC = "aile_" + KEY;          // sohbet (ntfy uygulamasında abone olunan)
+  const TOPIC = "aile_" + KEY;          // sohbet konusu
   const ACK = "aile_" + KEY + "_g";     // "gördüm" bildirimleri (telefonu titretmez)
   const APP_URL = location.origin + location.pathname + "?k=" + KEY;
 
@@ -409,8 +398,65 @@
   const anaEkranMetni = isIOS
     ? "Safari'de alttaki <b>Paylaş</b> (kare ve yukarı ok) düğmesine bas → <b>Ana Ekrana Ekle</b>. Sonra uygulamayı hep ana ekrandaki <b>Aile</b> simgesinden aç."
     : "Chrome'da sağ üstteki <b>⋮</b> menüsüne bas → <b>Ana ekrana ekle</b> (veya <b>Uygulamayı yükle</b>).";
+  // ---------- uygulama kapalıyken bildirim + titreşim (Web Push)
+  const pushDestek = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  function b64ToBytes(s) {
+    const pad = "=".repeat((4 - (s.length % 4)) % 4);
+    const raw = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  }
+  async function swAyarYaz(vapid) {
+    try {
+      const c = await caches.open("aile-ayar");
+      await c.put("./__ad", new Response(ad));
+      await c.put("./__url", new Response(APP_URL));
+      await c.put("./__konu", new Response(TOPIC));
+      if (vapid) await c.put("./__vapid", new Response(vapid));
+    } catch {}
+  }
+  async function pushKaydol(izinIste) {
+    if (!pushDestek) throw new Error(isIOS ? "Önce ana ekrana ekleyip oradan açmalısın." : "Bu tarayıcı bildirim desteklemiyor.");
+    if (isIOS && !standalone) throw new Error("iPhone'da önce ana ekrana ekle, sonra uygulamayı ana ekrandaki Aile simgesinden aç.");
+    let izin = Notification.permission;
+    if (izin === "default" && izinIste) izin = await Notification.requestPermission();
+    if (izin !== "granted") throw new Error(izin === "denied"
+      ? "Bildirim izni kapalı. Telefon ayarlarından bu uygulamaya bildirim izni ver."
+      : "Bildirim izni verilmedi.");
+    const reg = await navigator.serviceWorker.ready;
+    const cfg = await (await fetch(NTFY + "/v1/config", { cache: "no-store" })).json();
+    const vapid = cfg.web_push_public_key;
+    if (!vapid) throw new Error("Bildirim sunucusu şu an kullanılamıyor.");
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(vapid) });
+    const j = sub.toJSON();
+    const r = await fetch(NTFY + "/v1/webpush", {
+      method: "POST",
+      body: JSON.stringify({ endpoint: j.endpoint, auth: j.keys.auth, p256dh: j.keys.p256dh, topics: [TOPIC] })
+    });
+    if (!r.ok) throw new Error("Kayıt olunamadı (HTTP " + r.status + ")");
+    await swAyarYaz(vapid);
+    ls.set("aile_push", true);
+  }
+  function bildirimDurumYaz() {
+    const acik = pushDestek && Notification.permission === "granted" && ls.get("aile_push", false);
+    $("bildirimDurum").innerHTML = acik
+      ? "✅ Açık. Mesaj gelince telefonun titrer, ACİL mesajda uzun titrer."
+      : (isIOS && !standalone)
+        ? "⚠️ iPhone'da titreşim için önce aşağıdaki <b>Ana ekrana ekle</b> adımını yap, sonra uygulamayı ana ekrandan açıp bu düğmeye bas."
+        : "Kapalı. Aşağıdaki düğmeye bas, izin sorulunca <b>İzin ver</b> de.";
+    $("bildirimBtn").textContent = acik ? "🔄 Titreşimi yenile / dene" : "📳 Titreşimi aç";
+    return acik;
+  }
+  $("bildirimBtn").onclick = async () => {
+    $("bildirimBtn").disabled = true;
+    try { await pushKaydol(true); toast("✅ Titreşim açıldı"); }
+    catch (e) { toast("Titreşim açılamadı: " + (e.message || e)); }
+    $("bildirimBtn").disabled = false;
+    bildirimDurumYaz();
+  };
+
   function ayarlariAc() {
-    $("konuYazi").textContent = TOPIC;
+    bildirimDurumYaz();
     $("anaEkranYazi").innerHTML = standalone ? "✅ Zaten ana ekrandan açtın." : anaEkranMetni;
     $("adDegistir").value = ad;
     ac("ayarlar");
@@ -421,7 +467,6 @@
   }
   $("ayarBtn").onclick = ayarlariAc;
   $("kapatBtn").onclick = () => kapat("ayarlar");
-  $("kopyalaBtn").onclick = () => kopyala(TOPIC, "Kopyalandı — şimdi ntfy'ye yapıştır");
   $("linkKopyalaBtn").onclick = () => kopyala(APP_URL, "Bağlantı kopyalandı");
   $("paylasBtn").onclick = () => {
     const yazi = "Aile uygulamamız 👨‍👩‍👧 Aç, adını yaz, katıl: " + APP_URL;
@@ -430,14 +475,14 @@
   $("adKaydetBtn").onclick = () => {
     const y = $("adDegistir").value.trim();
     if (!y) return;
-    ad = y; ls.set("aile_ad", ad); ciz(); toast("Adın kaydedildi");
+    ad = y; ls.set("aile_ad", ad); swAyarYaz(); ciz(); toast("Adın kaydedildi");
   };
 
   // İlk açılış
   function basla() {
     const y = $("adInput").value.trim();
     if (!y) { $("adInput").focus(); return; }
-    ad = y; ls.set("aile_ad", ad);
+    ad = y; ls.set("aile_ad", ad); swAyarYaz();
     kapat("hosgeldin");
     ciz();
     ayarlariAc(); // titreşim kurulumunu hemen göster
@@ -457,6 +502,12 @@
 
   ciz();
   yokla().then(baglan);
+  // Daha önce açıldıysa aboneliği tazele (sunucu 60 gün kullanılmayanı siler)
+  if (ad && ls.get("aile_push", false) && pushDestek && Notification.permission === "granted") {
+    pushKaydol(false).catch(() => {});
+  } else if (ad) {
+    swAyarYaz();
+  }
 })();
 </script>
 </body>
