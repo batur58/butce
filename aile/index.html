@@ -81,6 +81,16 @@
   #alarm .kim { font-size:26px; font-weight:700; margin-top:10px; }
   #alarm .metin { font-size:22px; background:rgba(255,255,255,.15); border-radius:14px; padding:16px; margin:20px 0 40px; white-space:pre-wrap; }
   #alarm button { background:#fff; color:#b71c1c; border:0; border-radius:16px; padding:20px; font-size:22px; font-weight:900; }
+  #yukleSerit { display:none; background:#25d366; color:#fff; border:0; width:100%; padding:12px; font-size:17px; font-weight:800; flex:none; }
+  #yukleSerit.acik { display:block; }
+  #iosRehber { position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.82); color:#fff; display:none; flex-direction:column;
+               justify-content:flex-end; padding:24px 22px calc(env(safe-area-inset-bottom) + 70px); text-align:center; }
+  #iosRehber.acik { display:flex; }
+  #iosRehber .adim { background:#fff; color:#222; border-radius:16px; padding:14px; margin:8px 0; font-size:18px; text-align:left; }
+  #iosRehber .adim b { color:var(--yesil); }
+  #iosRehber .ok { font-size:54px; animation:zipla 1s infinite; margin-top:8px; }
+  @keyframes zipla { 0%,100% { transform:translateY(0); } 50% { transform:translateY(14px); } }
+  #iosRehber .kapa { background:none; border:0; color:#fff; text-decoration:underline; font-size:16px; margin-top:10px; }
   #toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#333; color:#fff; padding:10px 16px;
            border-radius:20px; font-size:14px; z-index:50; display:none; max-width:90%; text-align:center; }
 </style>
@@ -92,6 +102,7 @@
   <div class="t"><b>Ailemiz</b><small id="durum">bağlanıyor…</small></div>
   <button id="ayarBtn" aria-label="Ayarlar">⚙️</button>
 </header>
+<button id="yukleSerit">📲 Uygulamayı telefona yükle</button>
 <main id="list"></main>
 <footer>
   <button id="sos" class="yuvarlak" aria-label="Acil durum">🚨</button>
@@ -113,7 +124,7 @@
   <p>Aile sohbetinde görünecek adını yaz.</p>
   <input id="adInput" placeholder="Ör. Annem, Babam, Ayşe" autocomplete="off">
   <button class="btn" id="baslaBtn">Başla</button>
-  <p id="anaEkranIpucu" class="not" style="display:none"></p>
+  <button class="btn" id="hosYukleBtn" style="display:none;background:#25d366">📲 Önce uygulamayı telefona yükle</button>
 </div>
 
 <!-- Ayarlar / titreşim kurulumu -->
@@ -164,6 +175,12 @@
   <button id="alarmGordum">GÖRDÜM</button>
 </div>
 
+<div id="iosRehber">
+  <div style="font-size:24px;font-weight:800;margin-bottom:6px">📲 Ana ekrana ekle</div>
+  <div id="rehberAdimlar"></div>
+  <div class="ok" id="rehberOk">⬇️</div>
+  <button class="kapa" id="rehberKapat">Şimdilik geç</button>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -196,6 +213,64 @@
   if (!cihaz) { cihaz = Math.random().toString(36).slice(2, 12); ls.set("aile_cihaz", cihaz); }
   const TEST_TOPIC = "aile_" + KEY + "_t" + cihaz; // sadece bu telefona deneme bildirimi
   const APP_URL = location.origin + location.pathname + "?k=" + KEY;
+
+  // ---------- ana ekrana yükleme
+  // Android/Chrome: anahtarı içeren adresle kendi manifestimizi ver (statik dosyada anahtar yok)
+  if (!isIOS) {
+    const base = location.origin + location.pathname;
+    const man = { id: base, name: "Aile", short_name: "Aile", lang: "tr", start_url: APP_URL, scope: base,
+      display: "standalone", orientation: "portrait", background_color: "#075e54", theme_color: "#075e54",
+      icons: [ { src: base + "icon-192.png", sizes: "192x192", type: "image/png" },
+               { src: base + "icon-512.png", sizes: "512x512", type: "image/png" },
+               { src: base + "icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" } ] };
+    document.querySelector('link[rel="manifest"]').href = "data:application/manifest+json," + encodeURIComponent(JSON.stringify(man));
+  }
+  let yuklemeIstemi = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); yuklemeIstemi = e; yukleGoster(); });
+  window.addEventListener("appinstalled", () => { yuklemeIstemi = null; yukleGizle(); toast("✅ Yüklendi! Artık ana ekrandaki Aile simgesinden aç."); });
+  function yukleGoster() {
+    if (standalone) return;
+    $("yukleSerit").classList.add("acik");
+    $("hosYukleBtn").style.display = "block";
+  }
+  function yukleGizle() { $("yukleSerit").classList.remove("acik"); $("hosYukleBtn").style.display = "none"; }
+  async function yukle() {
+    if (yuklemeIstemi) {
+      yuklemeIstemi.prompt();
+      const sonuc = await yuklemeIstemi.userChoice.catch(() => null);
+      if (sonuc && sonuc.outcome === "accepted") yukleGizle();
+      yuklemeIstemi = null;
+      return;
+    }
+    // Tek dokunuşla yükleme yoksa (iPhone veya WhatsApp içi tarayıcı): adım adım göster
+    const uygulamaIci = /FBAN|FBAV|Instagram|WhatsApp|; wv\)/.test(navigator.userAgent);
+    let adimlar;
+    if (isIOS) {
+      const safari = /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|GSA/.test(navigator.userAgent);
+      adimlar = safari
+        ? ['1️⃣ Ekranın altındaki <b>Paylaş</b> düğmesine dokun (kare içinde yukarı ok ⬆️). Görmüyorsan önce <b>•••</b> düğmesine dokun.',
+           '2️⃣ Açılan listede aşağı kaydır, <b>Ana Ekrana Ekle</b>\'ye dokun.',
+           '3️⃣ Sağ üstte <b>Ekle</b>\'ye dokun. Bitti! Uygulamayı ana ekrandaki <b>Aile</b> simgesinden aç.']
+        : ['Bu bağlantıyı <b>Safari</b> ile açmalısın.', 'Bağlantıyı kopyala, Safari\'yi aç, adres çubuğuna yapıştır.'];
+    } else if (uygulamaIci) {
+      adimlar = ['1️⃣ Sağ üstteki <b>⋮</b> düğmesine dokun.', '2️⃣ <b>Chrome\'da aç</b> (veya Tarayıcıda aç) seç.', '3️⃣ Açılınca yeşil <b>📲 Uygulamayı telefona yükle</b> düğmesine dokun.'];
+    } else {
+      adimlar = ['1️⃣ Sağ üstteki <b>⋮</b> düğmesine dokun.', '2️⃣ <b>Ana ekrana ekle</b> veya <b>Uygulamayı yükle</b>\'ye dokun.', '3️⃣ <b>Yükle</b>\'ye dokun. Bitti!'];
+    }
+    $("rehberAdimlar").innerHTML = adimlar.map((a) => `<div class="adim">${a}</div>`).join("");
+    $("rehberOk").textContent = isIOS ? "⬇️" : "↗️";
+    $("rehberOk").style.order = isIOS ? 0 : -1;
+    $("rehberOk").style.alignSelf = isIOS ? "center" : "flex-end";
+    $("rehberOk").style.marginTop = isIOS ? "8px" : "calc(env(safe-area-inset-top) - 10px)";
+    $("iosRehber").style.justifyContent = isIOS ? "flex-end" : "flex-start";
+    $("iosRehber").style.paddingTop = isIOS ? "24px" : "8px";
+    ac("iosRehber");
+  }
+  $("yukleSerit").onclick = yukle;
+  $("hosYukleBtn").onclick = yukle;
+  $("rehberKapat").onclick = () => kapat("iosRehber");
+  // iPhone'da veya istem gelmezse de düğmeyi göster
+  if (!standalone) { if (isIOS) yukleGoster(); else setTimeout(() => { if (!standalone) yukleGoster(); }, 2500); }
 
   let ad = ls.get("aile_ad", "");
   let msgs = ls.get("aile_msgs_" + KEY, []);           // [{id,time,title,message,priority}]
@@ -472,7 +547,8 @@
 
   function ayarlariAc() {
     bildirimDurumYaz();
-    $("anaEkranYazi").innerHTML = standalone ? "✅ Zaten ana ekrandan açtın." : anaEkranMetni;
+    $("anaEkranYazi").innerHTML = standalone ? "✅ Uygulama yüklü, ana ekrandan açtın." : '<button class="btn" id="ayarYukleBtn" style="background:#25d366">📲 Uygulamayı telefona yükle</button>';
+    if (!standalone) $("ayarYukleBtn").onclick = yukle;
     $("adDegistir").value = ad;
     ac("ayarlar");
   }
@@ -507,7 +583,6 @@
 
   if (!ad) {
     ac("hosgeldin");
-    if (!standalone) { $("anaEkranIpucu").innerHTML = "📱 " + anaEkranMetni; $("anaEkranIpucu").style.display = "block"; }
   }
 
   // Adres çubuğunda anahtar kalsın (ana ekrana eklerken lazım)
