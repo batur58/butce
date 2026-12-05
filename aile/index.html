@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Aile</title>
+<meta name="theme-color" content="#075e54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aile">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --yesil:#075e54; --yesil2:#128c7e; --balon:#dcf8c6; --kirmizi:#e53935; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; font-family:-apple-system, system-ui, "Segoe UI", Roboto, sans-serif; background:#ece5dd; }
+  body { display:flex; flex-direction:column; height:100dvh; }
+  button { font:inherit; cursor:pointer; }
+  header { background:var(--yesil); color:#fff; display:flex; align-items:center; gap:10px;
+           padding:calc(env(safe-area-inset-top) + 10px) 12px 10px; flex:none; }
+  header img { width:38px; height:38px; border-radius:50%; }
+  header .t { flex:1; line-height:1.2; }
+  header b { font-size:18px; }
+  header small { display:block; font-size:12px; opacity:.8; }
+  header button { background:none; border:0; color:#fff; font-size:22px; padding:6px; }
+  #list { flex:1; overflow-y:auto; padding:8px 8px 12px; -webkit-overflow-scrolling:touch; }
+  .gun { text-align:center; margin:10px 0; }
+  .gun span { background:#e1f2fb; color:#555; font-size:12px; padding:4px 10px; border-radius:8px; }
+  .m { max-width:82%; margin:3px 0; padding:6px 9px 4px; border-radius:10px; background:#fff;
+       box-shadow:0 1px 1px rgba(0,0,0,.12); word-wrap:break-word; white-space:pre-wrap; font-size:16px; }
+  .m.ben { margin-left:auto; background:var(--balon); }
+  .m .ad { font-weight:700; color:var(--yesil); font-size:14px; margin-bottom:2px; white-space:normal; }
+  .m .saat { font-size:11px; color:#777; text-align:right; margin-top:2px; white-space:normal; }
+  .m.acil { background:#ffebee; border:2px solid var(--kirmizi); }
+  .m.acil.ben { background:#ffcdd2; }
+  .m .acilbas { color:var(--kirmizi); font-weight:900; font-size:14px; white-space:normal; }
+  .m .gordu { font-size:12px; color:#333; margin-top:4px; white-space:normal; }
+  .m .gordum { margin-top:6px; background:var(--kirmizi); color:#fff; border:0; border-radius:16px; padding:6px 14px; font-weight:700; }
+  .bos { text-align:center; color:#666; margin-top:40%; padding:0 30px; }
+  footer { flex:none; display:flex; align-items:flex-end; gap:6px; padding:6px 6px calc(env(safe-area-inset-bottom) + 6px); background:#ece5dd; }
+  footer textarea { flex:1; border:0; border-radius:22px; padding:11px 16px; font:inherit; font-size:16px; resize:none;
+                    max-height:120px; outline:none; background:#fff; }
+  .yuvarlak { width:46px; height:46px; border-radius:50%; border:0; color:#fff; font-size:20px; flex:none;
+              display:flex; align-items:center; justify-content:center; }
+  #send { background:var(--yesil2); }
+  #sos { background:var(--kirmizi); font-size:22px; }
+  .ekran { position:fixed; inset:0; background:#fff; z-index:20; overflow-y:auto; display:none;
+           padding:calc(env(safe-area-inset-top) + 24px) 22px calc(env(safe-area-inset-bottom) + 24px); }
+  .ekran.acik { display:block; }
+  .ekran h1 { color:var(--yesil); font-size:26px; margin:10px 0 6px; }
+  .ekran h2 { font-size:18px; margin:22px 0 8px; }
+  .ekran p, .ekran li { font-size:16px; line-height:1.45; color:#333; }
+  .ekran ol { padding-left:22px; }
+  .ekran input { width:100%; font-size:18px; padding:14px; border:2px solid #ccc; border-radius:12px; outline:none; }
+  .ekran input:focus { border-color:var(--yesil2); }
+  .btn { display:block; width:100%; margin-top:12px; padding:15px; font-size:18px; font-weight:700; border:0; border-radius:12px;
+         background:var(--yesil2); color:#fff; text-align:center; text-decoration:none; }
+  .btn.ikincil { background:#e8f5e9; color:var(--yesil); }
+  .btn.kucuk { display:inline-block; width:auto; padding:9px 14px; font-size:15px; margin:4px 6px 4px 0; }
+  .konu { font-family:ui-monospace, Menlo, monospace; background:#f1f1f1; border-radius:8px; padding:10px; font-size:15px; word-break:break-all; }
+  .not { background:#fff8e1; border-radius:10px; padding:10px 12px; font-size:14px; }
+  .logo { width:88px; height:88px; border-radius:22px; display:block; margin:10px auto; }
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:30; display:none; align-items:center; justify-content:center; padding:20px; }
+  #modal.acik { display:flex; }
+  #modal .kutu { background:#fff; border-radius:16px; padding:20px; width:100%; max-width:420px; }
+  #modal h3 { margin:0 0 6px; color:var(--kirmizi); font-size:21px; }
+  #modal textarea { width:100%; font:inherit; font-size:16px; padding:10px; border:2px solid #ddd; border-radius:10px; margin-top:8px; }
+  #modal .sira { display:flex; gap:10px; margin-top:12px; }
+  #modal .sira button { flex:1; padding:13px; border:0; border-radius:10px; font-weight:700; font-size:16px; }
+  #iptal { background:#eee; }
+  #gonderAcil { background:var(--kirmizi); color:#fff; }
+  #alarm { position:fixed; inset:0; z-index:40; display:none; flex-direction:column; justify-content:center; align-items:stretch;
+           padding:calc(env(safe-area-inset-top) + 30px) 24px calc(env(safe-area-inset-bottom) + 30px); color:#fff; text-align:center;
+           animation:yanson .8s infinite alternate; }
+  #alarm.acik { display:flex; }
+  @keyframes yanson { from { background:#b71c1c; } to { background:#ff1744; } }
+  #alarm .ikon { font-size:90px; }
+  #alarm .baslik { font-size:38px; font-weight:900; }
+  #alarm .kim { font-size:26px; font-weight:700; margin-top:10px; }
+  #alarm .metin { font-size:22px; background:rgba(255,255,255,.15); border-radius:14px; padding:16px; margin:20px 0 40px; white-space:pre-wrap; }
+  #alarm button { background:#fff; color:#b71c1c; border:0; border-radius:16px; padding:20px; font-size:22px; font-weight:900; }
+  #toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#333; color:#fff; padding:10px 16px;
+           border-radius:20px; font-size:14px; z-index:50; display:none; max-width:90%; text-align:center; }
+</style>
+</head>
+<body>
+
+<header>
+  <img src="icon-192.png" alt="">
+  <div class="t"><b>Ailemiz</b><small id="durum">bağlanıyor…</small></div>
+  <button id="ayarBtn" aria-label="Ayarlar">⚙️</button>
+</header>
+<main id="list"></main>
+<footer>
+  <button id="sos" class="yuvarlak" aria-label="Acil durum">🚨</button>
+  <textarea id="txt" rows="1" placeholder="Mesaj"></textarea>
+  <button id="send" class="yuvarlak" aria-label="Gönder">➤</button>
+</footer>
+
+<!-- Bağlantı olmadan açıldı -->
+<div id="anahtarYok" class="ekran">
+  <img class="logo" src="icon-512.png" alt="">
+  <h1>Aile</h1>
+  <p>Bu uygulamayı aile bağlantısıyla açmalısın. Bağlantıyı aileden birinden iste (WhatsApp'tan gönderebilirler).</p>
+</div>
+
+<!-- İlk açılış: ad -->
+<div id="hosgeldin" class="ekran">
+  <img class="logo" src="icon-512.png" alt="">
+  <h1>Hoş geldin 👋</h1>
+  <p>Aile sohbetinde görünecek adını yaz.</p>
+  <input id="adInput" placeholder="Ör. Annem, Babam, Ayşe" autocomplete="off">
+  <button class="btn" id="baslaBtn">Başla</button>
+  <p id="anaEkranIpucu" class="not" style="display:none"></p>
+</div>
+
+<!-- Ayarlar / titreşim kurulumu -->
+<div id="ayarlar" class="ekran">
+  <h1>Ayarlar</h1>
+
+  <h2>📳 Telefon titresin diye (bir kerelik)</h2>
+  <p>Uygulama kapalıyken mesaj gelince telefonun titremesi için ücretsiz <b>ntfy</b> uygulaması kullanılıyor. Üyelik, kart, para yok.</p>
+  <ol>
+    <li><b>ntfy</b>'yi indir:<br>
+      <a class="btn kucuk" href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noopener">iPhone (App Store)</a>
+      <a class="btn kucuk" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener">Android (Play Store)</a>
+    </li>
+    <li>Bu yazıyı kopyala:
+      <div class="konu" id="konuYazi"></div>
+      <button class="btn kucuk" id="kopyalaBtn">📋 Kopyala</button>
+    </li>
+    <li>ntfy'yi aç → <b>+</b> düğmesine bas → "Topic" kutusuna yapıştır → <b>Subscribe</b>.</li>
+    <li>Bildirim izni sorarsa <b>İzin ver</b>.</li>
+  </ol>
+  <p class="not">Android'de ayrıca: Ayarlar → Uygulamalar → ntfy → Pil → <b>Kısıtlama yok</b>. Yoksa telefon uygulamayı kapatabilir.<br>
+  iPhone'da: Ayarlar → Ses ve Dokunuş → <b>Sessiz modda titreşim</b> açık olsun.</p>
+
+  <h2>👨‍👩‍👧 Aileyi ekle</h2>
+  <p>Bu bağlantıyı aile üyelerine gönder. Açınca adlarını yazıp katılırlar.</p>
+  <button class="btn" id="paylasBtn">WhatsApp'tan gönder</button>
+  <button class="btn ikincil" id="linkKopyalaBtn">Bağlantıyı kopyala</button>
+
+  <h2>📱 Ana ekrana ekle</h2>
+  <p id="anaEkranYazi"></p>
+
+  <h2>✏️ Adın</h2>
+  <input id="adDegistir" autocomplete="off">
+  <button class="btn ikincil" id="adKaydetBtn">Adı kaydet</button>
+
+  <button class="btn" id="kapatBtn" style="margin-top:28px">Sohbete dön</button>
+</div>
+
+<!-- Acil onay -->
+<div id="modal">
+  <div class="kutu">
+    <h3>🚨 Acil mesaj gönderilsin mi?</h3>
+    <div>Ailedeki herkesin telefonu titreyecek.</div>
+    <textarea id="acilMetin" rows="3" placeholder="Ne oldu? (boş bırakırsan: ACİL! Hemen bakın.)"></textarea>
+    <div class="sira">
+      <button id="iptal">Vazgeç</button>
+      <button id="gonderAcil">GÖNDER</button>
+    </div>
+  </div>
+</div>
+
+<!-- Gelen acil mesaj -->
+<div id="alarm">
+  <div class="ikon">🚨</div>
+  <div class="baslik">ACİL DURUM</div>
+  <div class="kim" id="alarmKim"></div>
+  <div class="metin" id="alarmMetin"></div>
+  <button id="alarmGordum">GÖRDÜM</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+  const NTFY = "https://ntfy.sh";
+  const ACIL_ONEK = "🚨 ACİL: ";
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- küçük yardımcılar
+  const ls = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = "none", 2500); }
+  function ac(id) { $(id).classList.add("acik"); }
+  function kapat(id) { $(id).classList.remove("acik"); }
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+  // ---------- aile anahtarı (bağlantıdaki ?k=...)
+  const urlKey = new URLSearchParams(location.search).get("k");
+  const KEY = (urlKey && /^[A-Za-z0-9_-]{12,64}$/.test(urlKey)) ? urlKey : ls.get("aile_key", null);
+  if (!KEY) { ac("anahtarYok"); return; }
+  ls.set("aile_key", KEY);
+  const TOPIC = "aile_" + KEY;          // sohbet (ntfy uygulamasında abone olunan)
+  const ACK = "aile_" + KEY + "_g";     // "gördüm" bildirimleri (telefonu titretmez)
+  const APP_URL = location.origin + location.pathname + "?k=" + KEY;
+
+  let ad = ls.get("aile_ad", "");
+  let msgs = ls.get("aile_msgs_" + KEY, []);           // [{id,time,title,message,priority}]
+  let acks = ls.get("aile_acks_" + KEY, {});           // {mesajId: [ad,...]}
+  const benim = new Set(ls.get("aile_benim_" + KEY, []));
+  const ids = new Set(msgs.map((m) => m.id));
+  let sonZaman = msgs.reduce((a, m) => Math.max(a, m.time), 0);
+  let es = null, ilkYukleme = true, alarmMesaj = null;
+
+  function kaydet() {
+    if (msgs.length > 800) msgs = msgs.slice(-800);
+    ls.set("aile_msgs_" + KEY, msgs);
+    ls.set("aile_acks_" + KEY, acks);
+    ls.set("aile_benim_" + KEY, [...benim].slice(-800));
+  }
+
+  const gonderen = (m) => (m.title || "").startsWith(ACIL_ONEK) ? m.title.slice(ACIL_ONEK.length) : (m.title || "Aile");
+  const acilMi = (m) => (m.priority || 3) >= 5;
+  const benimMi = (m) => benim.has(m.id) || (ad && gonderen(m) === ad);
+  const gorduMu = (m) => (acks[m.id] || []).includes(ad);
+
+  // ---------- ekrana çizme
+  function gunYazi(d) {
+    const bugun = new Date(); const dun = new Date(Date.now() - 864e5);
+    if (d.toDateString() === bugun.toDateString()) return "Bugün";
+    if (d.toDateString() === dun.toDateString()) return "Dün";
+    return d.toLocaleDateString("tr-TR", { day:"numeric", month:"long", year:"numeric" });
+  }
+  function ciz() {
+    const list = $("list");
+    const altta = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
+    if (!msgs.length) {
+      list.innerHTML = '<div class="bos">Henüz mesaj yok.<br>İlk mesajı sen yaz 👋<br><br>Acil durumda kırmızı 🚨 düğmesine bas; herkesin telefonu titrer.</div>';
+      return;
+    }
+    let html = "", oncekiGun = "";
+    for (const m of msgs) {
+      const d = new Date(m.time * 1000);
+      const g = gunYazi(d);
+      if (g !== oncekiGun) { html += `<div class="gun"><span>${esc(g)}</span></div>`; oncekiGun = g; }
+      const ben = benimMi(m), acil = acilMi(m);
+      const saat = d.toLocaleTimeString("tr-TR", { hour:"2-digit", minute:"2-digit" });
+      let ic = "";
+      if (!ben) ic += `<div class="ad">${esc(gonderen(m))}</div>`;
+      if (acil) ic += `<div class="acilbas">🚨 ACİL DURUM</div>`;
+      ic += esc(m.message);
+      if (acil) {
+        const gorenler = (acks[m.id] || []).filter((x) => x !== gonderen(m));
+        ic += `<div class="gordu">${gorenler.length ? "✅ Gördü: " + esc(gorenler.join(", ")) : "⏳ Henüz kimse görmedi"}</div>`;
+        if (!ben && !gorduMu(m)) ic += `<button class="gordum" data-id="${esc(m.id)}">Gördüm</button>`;
+      }
+      ic += `<div class="saat">${saat}</div>`;
+      html += `<div class="m${ben ? " ben" : ""}${acil ? " acil" : ""}">${ic}</div>`;
+    }
+    list.innerHTML = html;
+    if (altta || ilkYukleme) list.scrollTop = list.scrollHeight;
+  }
+
+  // ---------- gelen mesajları işleme
+  function isle(m, canli) {
+    if (!m || m.event !== "message") return false;
+    if (m.topic === ACK) {
+      try {
+        const a = JSON.parse(m.message);
+        if (a && a.ack && a.ad) {
+          const l = acks[a.ack] || (acks[a.ack] = []);
+          if (!l.includes(a.ad)) l.push(a.ad);
+          return true;
+        }
+      } catch {}
+      return false;
+    }
+    if (m.topic !== TOPIC || ids.has(m.id)) return false;
+    ids.add(m.id);
+    msgs.push({ id:m.id, time:m.time, title:m.title || "", message:m.message || "", priority:m.priority || 3 });
+    msgs.sort((a, b) => a.time - b.time);
+    sonZaman = Math.max(sonZaman, m.time);
+    if (canli && acilMi(m) && !benimMi(m) && !gorduMu(m)) alarmGoster(m);
+    return true;
+  }
+
+  async function yokla() {
+    const since = sonZaman ? sonZaman - 5 : "all";
+    try {
+      const r = await fetch(`${NTFY}/${TOPIC},${ACK}/json?poll=1&since=${since}`, { cache:"no-store" });
+      const t = await r.text();
+      let degisti = false;
+      for (const satir of t.split("\n")) {
+        if (!satir.trim()) continue;
+        try { if (isle(JSON.parse(satir), false)) degisti = true; } catch {}
+      }
+      if (degisti || ilkYukleme) { kaydet(); ciz(); }
+      // Açılışta: son 1 saatte gelen, görmediğim acil mesaj varsa göster
+      if (ilkYukleme) {
+        const yeni = msgs.filter((m) => acilMi(m) && !benimMi(m) && !gorduMu(m) && Date.now() / 1000 - m.time < 3600);
+        if (yeni.length) alarmGoster(yeni[yeni.length - 1]);
+      }
+    } catch (e) {
+      $("durum").textContent = "bağlantı yok — tekrar deneniyor";
+    }
+    ilkYukleme = false;
+  }
+
+  function baglan() {
+    if (es) { es.close(); es = null; }
+    const since = sonZaman ? sonZaman - 5 : "all";
+    es = new EventSource(`${NTFY}/${TOPIC},${ACK}/sse?since=${since}`);
+    es.onopen = () => { $("durum").textContent = "çevrimiçi"; };
+    es.onmessage = (e) => {
+      try { if (isle(JSON.parse(e.data), true)) { kaydet(); ciz(); } } catch {}
+    };
+    es.onerror = () => {
+      $("durum").textContent = "bağlantı koptu — yeniden bağlanıyor";
+      if (es) { es.close(); es = null; }
+      clearTimeout(baglan.t);
+      baglan.t = setTimeout(baglan, 4000);
+    };
+  }
+
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState === "visible") {
+      await yokla();
+      if (!es || es.readyState !== 1) baglan();
+    }
+  });
+
+  // ---------- gönderme
+  async function yayinla(obj) {
+    // Gövde düz metin JSON: tarayıcı ön kontrol (preflight) yapmaz, Türkçe karakter sorunu olmaz
+    const r = await fetch(NTFY + "/", { method:"POST", body:JSON.stringify(obj) });
+    if (!r.ok) throw new Error("HTTP " + r.status + (r.status === 429 ? " (çok hızlı gönderildi, biraz bekleyin)" : ""));
+    return r.json();
+  }
+
+  async function mesajGonder(metin, acil) {
+    metin = metin.trim();
+    if (!metin) return;
+    try {
+      const res = await yayinla({
+        topic: TOPIC,
+        title: acil ? ACIL_ONEK + ad : ad,
+        message: metin,
+        priority: acil ? 5 : 3,
+        tags: acil ? ["rotating_light"] : [],
+        click: APP_URL
+      });
+      benim.add(res.id);
+      if (acil) { (acks[res.id] = acks[res.id] || []); }
+      isle(res, false);
+      kaydet(); ciz();
+      $("list").scrollTop = $("list").scrollHeight;
+      return true;
+    } catch (e) {
+      toast("Gönderilemedi: " + e.message);
+      return false;
+    }
+  }
+
+  async function gordum(id) {
+    const l = acks[id] || (acks[id] = []);
+    if (!l.includes(ad)) l.push(ad);
+    kaydet(); ciz();
+    try { await yayinla({ topic: ACK, message: JSON.stringify({ ack:id, ad }), priority: 1 }); }
+    catch (e) { toast("Gördüm bilgisi gönderilemedi"); }
+  }
+
+  // ---------- acil alarm ekranı (uygulama açıkken)
+  function alarmGoster(m) {
+    alarmMesaj = m;
+    $("alarmKim").textContent = gonderen(m);
+    $("alarmMetin").textContent = m.message;
+    ac("alarm");
+    try { navigator.vibrate && navigator.vibrate([800, 300, 800, 300, 800, 300, 800]); } catch {}
+  }
+  $("alarmGordum").onclick = () => {
+    kapat("alarm");
+    try { navigator.vibrate && navigator.vibrate(0); } catch {}
+    if (alarmMesaj) gordum(alarmMesaj.id);
+    alarmMesaj = null;
+  };
+
+  // ---------- düğmeler
+  const txt = $("txt");
+  txt.addEventListener("input", () => { txt.style.height = "auto"; txt.style.height = Math.min(txt.scrollHeight, 120) + "px"; });
+  $("send").onclick = async () => {
+    const t = txt.value; if (!t.trim()) return;
+    txt.value = ""; txt.style.height = "auto";
+    if (!(await mesajGonder(t, false))) txt.value = t;
+    txt.focus();
+  };
+  $("sos").onclick = () => { $("acilMetin").value = txt.value.trim(); ac("modal"); setTimeout(() => $("acilMetin").focus(), 50); };
+  $("iptal").onclick = () => kapat("modal");
+  $("gonderAcil").onclick = async () => {
+    const t = $("acilMetin").value.trim() || "ACİL! Hemen bakın.";
+    kapat("modal");
+    if (await mesajGonder(t, true)) { txt.value = ""; toast("🚨 Acil mesaj herkese gönderildi"); }
+  };
+  $("list").addEventListener("click", (e) => {
+    const b = e.target.closest(".gordum");
+    if (b) gordum(b.dataset.id);
+  });
+
+  // Ayarlar
+  const anaEkranMetni = isIOS
+    ? "Safari'de alttaki <b>Paylaş</b> (kare ve yukarı ok) düğmesine bas → <b>Ana Ekrana Ekle</b>. Sonra uygulamayı hep ana ekrandaki <b>Aile</b> simgesinden aç."
+    : "Chrome'da sağ üstteki <b>⋮</b> menüsüne bas → <b>Ana ekrana ekle</b> (veya <b>Uygulamayı yükle</b>).";
+  function ayarlariAc() {
+    $("konuYazi").textContent = TOPIC;
+    $("anaEkranYazi").innerHTML = standalone ? "✅ Zaten ana ekrandan açtın." : anaEkranMetni;
+    $("adDegistir").value = ad;
+    ac("ayarlar");
+  }
+  async function kopyala(t, mesaj) {
+    try { await navigator.clipboard.writeText(t); toast(mesaj); }
+    catch { prompt("Kopyala:", t); }
+  }
+  $("ayarBtn").onclick = ayarlariAc;
+  $("kapatBtn").onclick = () => kapat("ayarlar");
+  $("kopyalaBtn").onclick = () => kopyala(TOPIC, "Kopyalandı — şimdi ntfy'ye yapıştır");
+  $("linkKopyalaBtn").onclick = () => kopyala(APP_URL, "Bağlantı kopyalandı");
+  $("paylasBtn").onclick = () => {
+    const yazi = "Aile uygulamamız 👨‍👩‍👧 Aç, adını yaz, katıl: " + APP_URL;
+    location.href = "https://wa.me/?text=" + encodeURIComponent(yazi);
+  };
+  $("adKaydetBtn").onclick = () => {
+    const y = $("adDegistir").value.trim();
+    if (!y) return;
+    ad = y; ls.set("aile_ad", ad); ciz(); toast("Adın kaydedildi");
+  };
+
+  // İlk açılış
+  function basla() {
+    const y = $("adInput").value.trim();
+    if (!y) { $("adInput").focus(); return; }
+    ad = y; ls.set("aile_ad", ad);
+    kapat("hosgeldin");
+    ciz();
+    ayarlariAc(); // titreşim kurulumunu hemen göster
+  }
+  $("baslaBtn").onclick = basla;
+  $("adInput").addEventListener("keydown", (e) => { if (e.key === "Enter") basla(); });
+
+  if (!ad) {
+    ac("hosgeldin");
+    if (!standalone) { $("anaEkranIpucu").innerHTML = "📱 " + anaEkranMetni; $("anaEkranIpucu").style.display = "block"; }
+  }
+
+  // Adres çubuğunda anahtar kalsın (ana ekrana eklerken lazım)
+  if (!urlKey) history.replaceState(null, "", APP_URL);
+
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+  ciz();
+  yokla().then(baglan);
+})();
+</script>
+</body>
+</html>
