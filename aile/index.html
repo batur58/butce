@@ -123,6 +123,7 @@
   <h2>📳 Mesaj gelince telefon titresin</h2>
   <p id="bildirimDurum"></p>
   <button class="btn" id="bildirimBtn">📳 Titreşimi aç</button>
+  <button class="btn ikincil" id="denemeBtn">🧪 Titreşimi dene (sadece bu telefona)</button>
   <p class="not">iPhone'da: Ayarlar → Ses ve Dokunuş → <b>Sessiz modda titreşim</b> açık olsun.<br>
   Android'de: Ayarlar → Uygulamalar → Chrome → Pil → <b>Kısıtlama yok</b>.</p>
 
@@ -191,6 +192,9 @@
   ls.set("aile_key", KEY);
   const TOPIC = "aile_" + KEY;          // sohbet konusu
   const ACK = "aile_" + KEY + "_g";     // "gördüm" bildirimleri (telefonu titretmez)
+  let cihaz = ls.get("aile_cihaz", "");
+  if (!cihaz) { cihaz = Math.random().toString(36).slice(2, 12); ls.set("aile_cihaz", cihaz); }
+  const TEST_TOPIC = "aile_" + KEY + "_t" + cihaz; // sadece bu telefona deneme bildirimi
   const APP_URL = location.origin + location.pathname + "?k=" + KEY;
 
   let ad = ls.get("aile_ad", "");
@@ -431,7 +435,7 @@
     const j = sub.toJSON();
     const r = await fetch(NTFY + "/v1/webpush", {
       method: "POST",
-      body: JSON.stringify({ endpoint: j.endpoint, auth: j.keys.auth, p256dh: j.keys.p256dh, topics: [TOPIC] })
+      body: JSON.stringify({ endpoint: j.endpoint, auth: j.keys.auth, p256dh: j.keys.p256dh, topics: [TOPIC, TEST_TOPIC] })
     });
     if (!r.ok) throw new Error("Kayıt olunamadı (HTTP " + r.status + ")");
     await swAyarYaz(vapid);
@@ -453,6 +457,17 @@
     catch (e) { toast("Titreşim açılamadı: " + (e.message || e)); }
     $("bildirimBtn").disabled = false;
     bildirimDurumYaz();
+  };
+
+  $("denemeBtn").onclick = async () => {
+    if (!bildirimDurumYaz()) { toast("Önce yukarıdaki 📳 Titreşimi aç düğmesine bas"); return; }
+    $("denemeBtn").disabled = true;
+    try {
+      await pushKaydol(false);
+      await yayinla({ topic: TEST_TOPIC, title: "Deneme", message: "Titreşim çalışıyor 👍 Bu bir deneme, sadece senin telefonuna geldi.", priority: 5 });
+      toast("Gönderildi. Birkaç saniye içinde telefon titremeli.");
+    } catch (e) { toast("Deneme gönderilemedi: " + (e.message || e)); }
+    setTimeout(() => $("denemeBtn").disabled = false, 3000);
   };
 
   function ayarlariAc() {
